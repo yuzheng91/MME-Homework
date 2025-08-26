@@ -1,0 +1,141 @@
+:root {
+  --bg: #f6f7fb;
+  --text: #1f2937;
+  --muted: #6b7280;
+  --primary: #2563eb; /* 藍色按鈕 */
+  --banner: #2d3748;  /* 頂部深色 */
+  --card-bg: #fff;
+  --radius: 12px;
+  --shadow: 0 8px 24px rgba(0,0,0,.08);
+}
+
+* { box-sizing: border-box; }
+
+body { background: var(--bg); color: var(--text); }
+
+.app-header {
+  background: var(--banner);
+  color: #fff;
+  padding: 14px 0;
+  box-shadow: 0 2px 10px rgba(0,0,0,.15);
+}
+
+.app-header .wrap {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.app-title {
+  font-weight: 700;
+  letter-spacing: .3px;
+}
+
+.container {
+  max-width: none;
+  width: 100%;
+  margin: 0;
+  padding: 0 20px;
+}
+
+.card {
+  background: var(--card-bg);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 22px;
+  width: 100%;
+}
+
+.card + .card { margin-top: 24px; }
+
+.card h1 {
+  margin: 0 0 14px;
+  font-size: 22px;
+  text-align: left;
+  color:#2563eb;
+}
+
+.dt-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.dt-left {
+  order: 1;
+}
+
+.dt-right {
+  order: 2;
+}
+
+.help {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: -6px;
+  margin-bottom: 10px;
+}
+
+.section { 
+    margin-top: 18px; 
+}
+
+.section > .label {
+  font-weight: 600;
+  margin-top: 50px;
+  margin-bottom: 8px;
+  display: block;
+  text-align: left;
+  color: red;
+}
+
+.control, textarea, select, input[type="number"], input[type="text"] {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #fff;
+}
+
+textarea { min-height: 160px; resize: vertical; }
+
+.inline {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.btn {
+  display: inline-block;
+  border: 0;
+  background: var(--primary);
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.btn:disabled { opacity: .7; cursor: not-allowed; }
+
+.badge {
+  background: #ef476f;
+  color: #fff;
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  margin-left: auto;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+@media (max-width: 800px) {
+  .grid-2 { grid-template-columns: 1fr; }
+}

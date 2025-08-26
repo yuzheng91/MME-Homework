@@ -1,0 +1,13 @@
+{
+  "dependencies": {
+    "datatables.net": "^2.3.2",
+    "datatables.net-buttons": "^3.2.4",
+    "datatables.net-buttons-dt": "^3.2.4",
+    "datatables.net-dt": "^2.3.2",
+    "datatables.net-responsive": "^3.0.5",
+    "datatables.net-responsive-dt": "^3.0.5",
+    "jquery": "^3.7.1",
+    "react-csv": "^2.2.2",
+    "react-router-dom": "^6.22.3"
+  }
+}
