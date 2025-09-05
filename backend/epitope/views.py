@@ -28,7 +28,7 @@ def epitope(request, job_id):
             IEDB_human_epitope_substring_count=("IEDB_human_epitope_substring_count", "first"),
         )
         .reset_index()
-        .rename(columns={"MME(query)": "Epitope"})
+        .rename(columns={"MME(query)": "epitope"})
     )
     return JsonResponse(summary_df.to_dict(orient="records"), safe=False)
 

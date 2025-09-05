@@ -9,7 +9,6 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 import json
 
-# 在 settings.py 設定：IEDB_FILE_PATH = r"D:\path\to\IEDB_human_correct.csv"（或 .parquet）
 IEDB_FILE_PATH = getattr(settings, "IEDB_FILE_PATH", None)
 
 def _fetchone_dict(cur):

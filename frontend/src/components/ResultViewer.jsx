@@ -20,6 +20,8 @@ const ResultViewer = () => {
   const navigate = useNavigate();
   const [data, setData] = useState([]);
   const [pending, setPending] = useState(false);
+  const [seconds, setSeconds] = useState(0);
+  const timerRef = useRef(null);
   const [fastaFile, setFastaFile] = useState(null);
   const [fastaText, setFastaText] = useState("");
   const [k, setK] = useState(6);
@@ -42,6 +44,22 @@ const ResultViewer = () => {
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (pending) {
+      setSeconds(0);
+      timerRef.current = setInterval(() => setSeconds((s) => s + 1), 1000);
+    } else if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    return () => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, [pending]);
 
   const handleSubmit = async () => {
     setPending(true);
@@ -243,6 +261,44 @@ const ResultViewer = () => {
 
             {/* 這個 table 交給 jQuery DataTables 管 */}
             <table ref={tableRef} style={{ width: "100%" }} />
+          </div>
+        )}
+        {/* ▼ 新增：pending 時顯示遮罩 + 轉圈圈 + 秒數 */}
+        {pending && (
+          <div
+            role="status"
+            aria-live="polite"
+            style={{
+              position: "fixed",
+              inset: 0,
+              background: "rgba(0,0,0,0.35)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              zIndex: 9999,
+              backdropFilter: "blur(1px)",
+            }}
+          >
+            <div style={{ textAlign: "center", color: "#fff" }}>
+              <div
+                style={{
+                  border: "5px solid rgba(255,255,255,0.3)",
+                  borderTop: "5px solid #fff",
+                  borderRadius: "50%",
+                  width: 56,
+                  height: 56,
+                  margin: "0 auto 12px",
+                  animation: "rv-spin 1s linear infinite",
+                }}
+              />
+              <div style={{ fontSize: 16 }}>Processing... {seconds}s</div>
+              <style>
+                {`@keyframes rv-spin { 
+                    from { transform: rotate(0deg); } 
+                    to { transform: rotate(360deg); } 
+                  }`}
+              </style>
+            </div>
           </div>
         )}
       </div>

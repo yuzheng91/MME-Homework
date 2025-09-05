@@ -1,20 +1,19 @@
-# reference/view_db.py
+# backend/reference/view_db.py
+import re
+import pandas as pd
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
-from django.db import transaction
+from django.db import transaction, connection
 from analysis.models import AnalysisJob
 from reference.models import ReferenceSummary
-import pandas as pd
-import re
 
 def _compute_and_store_summary(job):
     """
-    從 AnalysisJob.result (JSON list) 計算彙總，寫入 ReferenceSummary。
-    回傳 list[dict]（同前端需要的欄位命名）。
+    從 AnalysisJob.result (JSON list) 計算彙總，寫入 reference_summary。
+    （沿用你原本的邏輯不變，只改查詢那段為 SQL）
     """
     df = pd.DataFrame(job.result or [])
     if df.empty:
-        # 沒東西就確保把舊資料清掉
         with transaction.atomic():
             ReferenceSummary.objects.filter(job=job).delete()
         return []
@@ -25,13 +24,13 @@ def _compute_and_store_summary(job):
         (df["IEDB_human_positional_partial_overlap"] > 0)
     ).astype(int)
 
-    # groupby 彙總
+    # groupby 彙總 → rename 成前端需要的欄位
     summary_df = df.groupby("hit_human_protein_id").agg({
         "query_protein_name": "nunique",
         "MME(hit)": "count",
         "IEDB_human_protein_data_count": "first",
         "IEDB_human_positional_fully_contained": lambda x: (x > 0).sum(),
-        "has_fully_or_partial": "sum"
+        "has_fully_or_partial": "sum",
     }).reset_index().rename(columns={
         "query_protein_name": "kind_count",
         "MME(hit)": "epitope_count",
@@ -51,14 +50,14 @@ def _compute_and_store_summary(job):
     out_df = summary_df[cols].copy()
     num_cols = [
         "kind_count", "epitope_count", "IEDB_human_data_count",
-        "fully_contained_count", "fully_or_partial_count"
+        "fully_contained_count", "fully_or_partial_count",
     ]
     out_df[num_cols] = out_df[num_cols].fillna(0).astype(int)
     out_df["hit_human_protein_id"] = out_df["hit_human_protein_id"].astype(str)
 
     records = out_df.to_dict(orient="records")
 
-    # 先刪舊再寫新，確保一致
+    # 先刪舊再寫新
     with transaction.atomic():
         ReferenceSummary.objects.filter(job=job).delete()
         objs = [ReferenceSummary(job=job, **r) for r in records]
@@ -70,38 +69,48 @@ def _compute_and_store_summary(job):
 @require_GET
 def reference_from_db(request, job_id):
     """
-    給 Reference 列表頁用：
-    - 先查 DB，有資料就直接回
-    - 沒資料則「懶載入」：從 AnalysisJob.result 即時計算並寫入，再回
-    - 支援 ?ids=A,B,C 以逗號/空白分隔過濾多個 hit_human_protein_id
+    列表頁 API（SQL 取數）：
+    - 先確認有沒有 summary；沒有就現場計算一次
+    - 用 raw SQL 讀 reference_summary（支援 ?ids= 逗號/空白分隔）
     """
-    # 1) 取得 Job
+    # 1) UUID → 取得 Job（拿 internal id 用於 SQL）
     try:
         job = AnalysisJob.objects.get(job_id=job_id)
     except AnalysisJob.DoesNotExist:
         return JsonResponse({"error": "job not found"}, status=404)
 
-    # 2) 確保有彙總資料：若無就現場計算一次
+    # 2) 懶載入：若無資料就先計算寫入
     if not ReferenceSummary.objects.filter(job=job).exists():
         _compute_and_store_summary(job)
 
-    # 3) 查詢 + 過濾 ids（可傳「空白或逗號分隔」）
+    # 3) 解析 ?ids=（可逗號或空白分隔）
     ids_param = (request.GET.get("ids") or "").strip()
-    id_list = []
-    if ids_param:
-        id_list = [x for x in re.split(r"[\s,]+", ids_param) if x]
+    id_list = [x for x in re.split(r"[\s,]+", ids_param) if x] if ids_param else []
 
-    qs = ReferenceSummary.objects.filter(job=job)
+    # 4) raw SQL 查詢
+    sql = """
+        SELECT
+            hit_human_protein_id,
+            kind_count,
+            epitope_count,
+            IEDB_human_data_count,
+            fully_contained_count,
+            fully_or_partial_count
+        FROM reference_summary
+        WHERE job_id = %s
+    """
+    params = [job.id]  # 注意：子表存的是 internal int 主鍵
+
     if id_list:
-        qs = qs.filter(hit_human_protein_id__in=id_list)
+        placeholders = ",".join(["%s"] * len(id_list))
+        sql += f" AND hit_human_protein_id IN ({placeholders})"
+        params.extend(id_list)
 
-    rows = list(qs.values(
-        "hit_human_protein_id",
-        "kind_count",
-        "epitope_count",
-        "IEDB_human_data_count",
-        "fully_contained_count",
-        "fully_or_partial_count",
-    ).order_by("hit_human_protein_id"))
+    sql += " ORDER BY hit_human_protein_id"
+
+    with connection.cursor() as cur:
+        cur.execute(sql, params)
+        cols = [c[0] for c in cur.description]
+        rows = [dict(zip(cols, r)) for r in cur.fetchall()]
 
     return JsonResponse(rows, safe=False, json_dumps_params={"ensure_ascii": False})
